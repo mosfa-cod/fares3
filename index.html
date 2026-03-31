@@ -1,0 +1,592 @@
+ <!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Grammar Hunter – Legend Edition 🏹🌌</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --pink: #f472b6;
+            --pink-dark: #db2777;
+            --gold: #fbbf24;
+            --cyan: #22d3ee;
+            --green: #4ade80;
+            --red: #f87171;
+            --bg: #020617;
+            --card: rgba(255,255,255,0.04);
+            --border: rgba(244,114,182,0.35);
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; background: var(--bg); color: white; font-family: 'Cairo', sans-serif; overflow: hidden; height: 100dvh; }
+        canvas#stars { position: fixed; top: 0; left: 0; z-index: -1; }
+
+        /* ──── SCREENS ──── */
+        .screen { display: none; position: fixed; inset: 0; z-index: 10; }
+        .screen.active { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+
+        /* ──── WELCOME ──── */
+        #screen-welcome {
+            background: radial-gradient(ellipse at 50% 40%, #1e0a3e 0%, var(--bg) 70%);
+            gap: 28px; text-align: center; padding: 24px;
+        }
+        .logo-title { font-family: 'Orbitron', sans-serif; font-size: clamp(2rem,6vw,3.5rem); font-weight: 900; color: var(--pink); text-shadow: 0 0 30px rgba(244,114,182,0.6); letter-spacing: 2px; }
+        .logo-sub { font-size: 1.2rem; color: var(--gold); margin-top: -10px; }
+        .level-cards { display: flex; gap: 16px; flex-wrap: wrap; justify-content: center; }
+        .level-card {
+            background: var(--card); border: 3px solid var(--border); border-radius: 20px;
+            padding: 22px 28px; cursor: pointer; transition: all 0.3s; min-width: 140px;
+            position: relative; overflow: hidden;
+        }
+        .level-card::before { content:''; position:absolute; inset:0; background: linear-gradient(135deg, rgba(244,114,182,0.1), transparent); opacity:0; transition:0.3s; }
+        .level-card:hover { border-color: var(--pink); transform: translateY(-6px); box-shadow: 0 12px 40px rgba(244,114,182,0.3); }
+        .level-card:hover::before { opacity:1; }
+        .level-card .lc-icon { font-size: 2.8rem; }
+        .level-card .lc-title { font-weight: 900; font-size: 1.1rem; margin-top: 6px; color: var(--pink); }
+        .level-card .lc-desc { font-size: 0.78rem; color: #94a3b8; margin-top: 4px; line-height: 1.4; }
+        .level-card .lc-count { position:absolute; top:8px; right:10px; font-size:0.7rem; color:var(--gold); font-weight:700; }
+
+        /* ──── GAME ──── */
+        #screen-game {
+            background: var(--bg);
+            padding: 12px; gap: 10px; justify-content: space-between;
+        }
+        .game-header { display: flex; justify-content: space-between; align-items: center; width: 100%; gap: 10px; }
+        .header-left { display: flex; flex-direction: column; gap: 2px; }
+        .header-badge { font-family: 'Orbitron', sans-serif; font-size: 0.75rem; color: var(--pink); letter-spacing: 1px; }
+        .progress-bar-wrap { background: rgba(255,255,255,0.08); border-radius: 99px; height: 10px; width: 180px; overflow: hidden; }
+        .progress-bar-fill { height: 100%; background: linear-gradient(90deg, var(--pink), var(--gold)); border-radius: 99px; transition: width 0.6s; }
+        .score-pill { background: var(--card); border: 2px solid var(--border); border-radius: 99px; padding: 6px 14px; font-weight: 900; font-size: 1rem; display: flex; align-items: center; gap: 6px; }
+        .btn-home { background: transparent; border: 2px solid rgba(255,255,255,0.15); border-radius: 99px; padding: 6px 14px; color: #94a3b8; cursor: pointer; font-size: 0.85rem; font-family: 'Cairo', sans-serif; transition: 0.2s; }
+        .btn-home:hover { border-color: var(--pink); color: var(--pink); }
+
+        /* Sentence */
+        .sentence-box {
+            background: var(--card); border: 3px solid var(--border); border-radius: 24px;
+            padding: 20px 24px; width: 100%; max-width: 700px; text-align: center;
+            position: relative;
+        }
+        .sentence-box::before { content: '"'; position:absolute; top:-5px; left:16px; font-size:3rem; color:var(--pink); opacity:0.3; }
+        #q-text { font-size: clamp(1.4rem, 4vw, 2.4rem); font-weight: 900; line-height: 1.5; direction: ltr; }
+        #gap { border-bottom: 4px dashed var(--pink); min-width: 90px; display: inline-block; color: var(--gold); padding: 0 8px; transition: 0.4s; }
+        .grammar-tag { display:inline-block; background:rgba(244,114,182,0.15); border:1px solid var(--pink); border-radius:99px; padding:2px 12px; font-size:0.75rem; color:var(--pink); margin-top:10px; font-weight:700; }
+        .hint-label { font-size:0.8rem; color:#64748b; margin-top:8px; font-style:italic; direction:rtl; }
+
+        /* Bubbles */
+        #play-area { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; width: 100%; max-width: 620px; justify-items: center; }
+        .bubble {
+            width: 110px; height: 110px; background: var(--card);
+            border: 3px solid var(--border); border-radius: 50%;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.1rem; font-weight: 900; cursor: pointer;
+            backdrop-filter: blur(8px); transition: all 0.3s;
+            box-shadow: 0 0 15px rgba(244,114,182,0.1); text-align:center; padding:8px;
+            user-select: none; -webkit-tap-highlight-color: transparent;
+        }
+        .bubble:hover { transform: scale(1.1); border-color: var(--pink); box-shadow: 0 0 30px rgba(244,114,182,0.35); }
+        .bubble.correct { border-color: var(--green) !important; box-shadow: 0 0 30px rgba(74,222,128,0.5) !important; background: rgba(74,222,128,0.1) !important; animation: correctPop 0.5s ease; }
+        .bubble.wrong { border-color: var(--red) !important; box-shadow: 0 0 20px rgba(248,113,113,0.4) !important; background: rgba(248,113,113,0.08) !important; animation: shake 0.4s ease; }
+        .bubble.hint-glow { animation: hintPulse 1.2s infinite; border-color: var(--gold) !important; box-shadow: 0 0 30px rgba(251,191,36,0.6) !important; }
+        @keyframes correctPop { 0%{transform:scale(1)} 50%{transform:scale(1.25)} 100%{transform:scale(1)} }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+        @keyframes hintPulse { 50%{ transform:scale(1.12); opacity:0.75; } }
+
+        /* Robot feedback */
+        .feedback-row { display: flex; align-items: center; gap: 12px; width: 100%; max-width: 600px; direction: rtl; }
+        .speak-btn { background: linear-gradient(135deg, var(--pink-dark), var(--pink)); border: none; border-radius: 50%; width: 52px; height: 52px; font-size: 1.4rem; cursor: pointer; transition: 0.2s; flex-shrink: 0; box-shadow: 0 4px 16px rgba(244,114,182,0.4); }
+        .speak-btn:hover { transform: scale(1.15); }
+        #robot-msg { background: rgba(255,255,255,0.06); border: 1.5px solid rgba(244,114,182,0.25); border-radius: 18px; padding: 10px 18px; font-size: 0.95rem; flex-grow: 1; min-height: 44px; display: flex; align-items: center; direction: rtl; line-height: 1.5; transition: 0.4s; }
+
+        /* Explanation box */
+        #explanation-box {
+            display: none; background: rgba(34,211,238,0.06); border: 2px solid rgba(34,211,238,0.3);
+            border-radius: 16px; padding: 12px 18px; width: 100%; max-width: 600px;
+            font-size: 0.9rem; direction: rtl; line-height: 1.7; color: #cbd5e1;
+        }
+        #explanation-box .exp-title { color: var(--cyan); font-weight: 900; margin-bottom: 4px; font-size: 1rem; }
+        #explanation-box .exp-rule { color: var(--gold); font-weight: 700; }
+
+        /* ──── RESULT ──── */
+        #screen-result {
+            background: radial-gradient(ellipse at 50% 30%, #1e0a3e 0%, var(--bg) 70%);
+            gap: 20px; text-align: center; padding: 24px;
+        }
+        .result-title { font-family: 'Orbitron', sans-serif; font-size: clamp(1.8rem,5vw,3rem); font-weight: 900; color: var(--gold); }
+        .result-stars { font-size: 3rem; letter-spacing: 4px; }
+        .result-msg { font-size: 1.2rem; color: var(--pink); max-width: 400px; line-height: 1.6; }
+        .result-stats { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+        .stat-pill { background: var(--card); border: 2px solid var(--border); border-radius: 16px; padding: 14px 24px; }
+        .stat-pill .sp-num { font-family: 'Orbitron', sans-serif; font-size: 2rem; font-weight: 900; color: var(--gold); }
+        .stat-pill .sp-label { font-size: 0.8rem; color: #94a3b8; }
+        .btn-primary { background: linear-gradient(135deg, var(--pink-dark), var(--pink)); border: none; border-radius: 99px; padding: 14px 36px; font-size: 1.1rem; font-weight: 900; color: white; cursor: pointer; font-family: 'Cairo', sans-serif; transition: 0.3s; box-shadow: 0 8px 24px rgba(244,114,182,0.4); }
+        .btn-primary:hover { transform: translateY(-3px); box-shadow: 0 12px 32px rgba(244,114,182,0.6); }
+
+        /* Confetti zone overlay */
+        #treasure-zone { display:none; position:fixed; inset:0; background:rgba(0,0,0,0.92); z-index:200; flex-direction:column; align-items:center; justify-content:center; text-align:center; gap:16px; }
+        .chest { font-size: 7rem; cursor: pointer; transition: 0.5s; filter: drop-shadow(0 0 25px var(--gold)); animation: floatChest 2s ease-in-out infinite; }
+        @keyframes floatChest { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-15px)} }
+        .chest:hover { transform: scale(1.25) rotate(8deg) !important; }
+        #tz-title { font-family:'Orbitron',sans-serif; font-size:clamp(1.5rem,5vw,2.5rem); font-weight:900; color:var(--gold); }
+        #tz-sub { color:var(--pink); font-size:1.1rem; }
+    </style>
+</head>
+<body>
+<canvas id="stars"></canvas>
+
+<!-- ══════════ WELCOME SCREEN ══════════ -->
+<div id="screen-welcome" class="screen active">
+    <div style="font-size:3.5rem; filter:drop-shadow(0 0 20px #f472b6);">🏹</div>
+    <div class="logo-title">Grammar Hunter</div>
+    <div class="logo-sub">⭐ Legend Edition — By Mr. Mostafa ⭐</div>
+    <p style="color:#64748b; font-size:0.95rem; max-width:380px; text-align:center;">اختر المستوى وابدأ رحلتك في تعلم قواعد اللغة الإنجليزية!</p>
+    <div class="level-cards">
+        <div class="level-card" onclick="startLevel(1)">
+            <span class="lc-count" id="cnt1"></span>
+            <div class="lc-icon">🌱</div>
+            <div class="lc-title">Level 1</div>
+            <div class="lc-desc">Present Simple<br>Verbs & Nouns<br><span style="color:var(--green)">Beginner</span></div>
+        </div>
+        <div class="level-card" onclick="startLevel(2)">
+            <span class="lc-count" id="cnt2"></span>
+            <div class="lc-icon">⚡</div>
+            <div class="lc-title">Level 2</div>
+            <div class="lc-desc">Past Simple<br>Comparatives<br><span style="color:var(--gold)">Intermediate</span></div>
+        </div>
+        <div class="level-card" onclick="startLevel(3)">
+            <span class="lc-count" id="cnt3"></span>
+            <div class="lc-icon">🔥</div>
+            <div class="lc-title">Level 3</div>
+            <div class="lc-desc">Future & Mixed<br>Advanced Rules<br><span style="color:var(--red)">Advanced</span></div>
+        </div>
+    </div>
+</div>
+
+<!-- ══════════ GAME SCREEN ══════════ -->
+<div id="screen-game" class="screen">
+    <div class="game-header">
+        <div class="header-left">
+            <div class="header-badge" id="level-badge">LEVEL 1 · PRESENT SIMPLE</div>
+            <div style="display:flex;align-items:center;gap:8px;">
+                <div class="progress-bar-wrap"><div class="progress-bar-fill" id="progress-fill" style="width:0%"></div></div>
+                <span id="q-counter" style="font-size:0.78rem;color:#64748b;"></span>
+            </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+            <div class="score-pill">⭐ <span id="score-val">0</span></div>
+            <button class="btn-home" onclick="goHome()">🏠 رئيسي</button>
+        </div>
+    </div>
+
+    <div class="sentence-box">
+        <p id="q-text"></p>
+        <div class="grammar-tag" id="grammar-tag"></div>
+        <div class="hint-label" id="hint-label"></div>
+    </div>
+
+    <div id="play-area"></div>
+
+    <div id="explanation-box">
+        <div class="exp-title">📚 القاعدة:</div>
+        <div id="exp-content"></div>
+    </div>
+
+    <div class="feedback-row">
+        <button class="speak-btn" onclick="speakQ()">🔊</button>
+        <div id="robot-msg">هيا يا بطل! اختر الإجابة الصحيحة 🤖</div>
+    </div>
+</div>
+
+<!-- ══════════ RESULT SCREEN ══════════ -->
+<div id="screen-result" class="screen">
+    <div class="result-title" id="res-title">Mission Complete! 🏆</div>
+    <div class="result-stars" id="res-stars"></div>
+    <div class="result-stats">
+        <div class="stat-pill"><div class="sp-num" id="res-correct">0</div><div class="sp-label">✅ Correct</div></div>
+        <div class="stat-pill"><div class="sp-num" id="res-wrong">0</div><div class="sp-label">❌ Wrong</div></div>
+        <div class="stat-pill"><div class="sp-num" id="res-accuracy">0%</div><div class="sp-label">🎯 Accuracy</div></div>
+    </div>
+    <div class="result-msg" id="res-msg"></div>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;">
+        <button class="btn-primary" id="res-retry" onclick="retryLevel()">🔄 أعد المحاولة</button>
+        <button class="btn-primary" style="background:linear-gradient(135deg,#1d4ed8,#3b82f6);" onclick="goHome()">🏠 الرئيسية</button>
+    </div>
+</div>
+
+<!-- ══════════ TREASURE ══════════ -->
+<div id="treasure-zone">
+    <div class="chest" id="chest-el" onclick="openChest()">🎁</div>
+    <div id="tz-title">You found the Treasure!</div>
+    <div id="tz-sub">انقر لفتح مكافأتك</div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  STARS BACKGROUND
+// ═══════════════════════════════════════════════════
+const cvs = document.getElementById('stars');
+const ctx = cvs.getContext('2d');
+let starsArr = [];
+function initStars() {
+    cvs.width = window.innerWidth; cvs.height = window.innerHeight;
+    starsArr = Array.from({length:180}, () => ({
+        x: Math.random()*cvs.width, y: Math.random()*cvs.height,
+        r: Math.random()*1.8+0.2, d: Math.random()*0.3+0.1,
+        o: Math.random()*0.7+0.3
+    }));
+}
+function drawStars() {
+    ctx.clearRect(0,0,cvs.width,cvs.height);
+    starsArr.forEach(s => {
+        ctx.fillStyle = `rgba(255,255,255,${s.o})`;
+        ctx.beginPath(); ctx.arc(s.x,s.y,s.r,0,Math.PI*2); ctx.fill();
+        s.y += s.d; if(s.y > cvs.height) s.y = 0;
+    });
+    requestAnimationFrame(drawStars);
+}
+window.addEventListener('resize', initStars); initStars(); drawStars();
+
+// ═══════════════════════════════════════════════════
+//  QUESTION DATABASE – 60 questions across 3 levels
+// ═══════════════════════════════════════════════════
+const db = {
+    1: {
+        title: "LEVEL 1 · PRESENT SIMPLE",
+        questions: [
+            // Present Simple – he/she/it + s
+            { s:"She ____ to school every day.", c:"goes", o:["go","going"], tag:"Present Simple", tip:"مع he/she/it نضيف s أو es للفعل.", rule:"نستخدم <span class='exp-rule'>goes</span> مع she لأن المضارع البسيط مع he/she/it يأخذ <b>s</b> في نهاية الفعل.", example:"She goes. He goes. It goes." },
+            { s:"He ____ football on Fridays.", c:"plays", o:["play","played"], tag:"Present Simple", tip:"he + verb + s", rule:"نضيف <span class='exp-rule'>s</span> للفعل play → plays مع he.", example:"He plays. She plays." },
+            { s:"The cat ____ milk every morning.", c:"drinks", o:["drink","drank"], tag:"Present Simple", tip:"it + verb + s", rule:"<span class='exp-rule'>drinks</span> لأن the cat = it → نضيف s.", example:"The cat drinks milk." },
+            { s:"My mother ____ delicious food.", c:"cooks", o:["cook","cooking"], tag:"Present Simple", tip:"my mother = she", rule:"my mother = she → <span class='exp-rule'>cooks</span> = cook + s.", example:"My mother cooks every day." },
+            { s:"Tom ____ his homework after school.", c:"does", o:["do","did"], tag:"Present Simple", tip:"he + does (do غير منتظم)", rule:"الفعل do مع he/she/it يصبح <span class='exp-rule'>does</span> وليس dos.", example:"Tom does his homework." },
+            { s:"Sara ____ English very well.", c:"speaks", o:["speak","spoken"], tag:"Present Simple", tip:"she + verb + s", rule:"<span class='exp-rule'>speaks</span> = speak + s مع Sara (she).", example:"Sara speaks English." },
+            { s:"The dog ____ at strangers.", c:"barks", o:["bark","barked"], tag:"Present Simple", tip:"the dog = it → s", rule:"<span class='exp-rule'>barks</span> = bark + s.", example:"The dog barks loudly." },
+            // Plural subjects
+            { s:"We ____ in Cairo.", c:"live", o:["lives","lived"], tag:"Present Simple", tip:"We/They/I/You → فعل بدون s", rule:"مع <span class='exp-rule'>we</span> لا نضيف s للفعل.", example:"We live in Cairo." },
+            { s:"They ____ to school by bus.", c:"go", o:["goes","went"], tag:"Present Simple", tip:"They → لا تضيف s", rule:"مع <span class='exp-rule'>they</span> نستخدم الفعل الأصلي بدون إضافة.", example:"They go to school." },
+            { s:"I ____ coffee in the morning.", c:"drink", o:["drinks","drank"], tag:"Present Simple", tip:"I → فعل بدون s", rule:"مع <span class='exp-rule'>I</span> نستخدم الفعل الأصلي.", example:"I drink coffee." },
+            // Articles a/an/the
+            { s:"I have ____ umbrella.", c:"an", o:["a","the"], tag:"Articles a/an", tip:"قبل الصوت المتحرك نستخدم an", rule:"نستخدم <span class='exp-rule'>an</span> قبل الكلمات التي تبدأ بصوت متحرك (a, e, i, o, u). umbrella تبدأ بـ u.", example:"an umbrella, an apple, an egg" },
+            { s:"She is ____ doctor.", c:"a", o:["an","the"], tag:"Articles a/an", tip:"doctor تبدأ بصوت ساكن", rule:"نستخدم <span class='exp-rule'>a</span> قبل الكلمات التي تبدأ بصوت ساكن.", example:"a doctor, a book, a car" },
+            { s:"____ sun rises in the east.", c:"The", o:["A","An"], tag:"Articles", tip:"شيء معروف لدينا جميعاً = the", rule:"نستخدم <span class='exp-rule'>the</span> مع الأشياء الفريدة أو المعروفة.", example:"The sun, the moon, the Earth" },
+            // Is/are/am
+            { s:"They ____ happy today.", c:"are", o:["is","am"], tag:"To Be", tip:"They → are", rule:"<span class='exp-rule'>They are</span> — الفعل are يُستخدم مع they وyou والجمع.", example:"They are happy. We are here." },
+            { s:"I ____ a student.", c:"am", o:["is","are"], tag:"To Be", tip:"I → am دائماً", rule:"<span class='exp-rule'>am</span> تُستخدم فقط مع I ولا غير.", example:"I am a student. I am happy." },
+            { s:"She ____ at home now.", c:"is", o:["are","am"], tag:"To Be", tip:"she/he/it → is", rule:"<span class='exp-rule'>is</span> تُستخدم مع he, she, it والاسم المفرد.", example:"She is at home. Ahmed is tall." },
+            { s:"The books ____ on the table.", c:"are", o:["is","am"], tag:"To Be", tip:"books = جمع → are", rule:"مع الجمع نستخدم <span class='exp-rule'>are</span>.", example:"The books are here." },
+            // Have/has
+            { s:"He ____ two brothers.", c:"has", o:["have","had"], tag:"Have/Has", tip:"he → has", rule:"نستخدم <span class='exp-rule'>has</span> مع he/she/it وhas مع الباقين.", example:"He has a car. She has blue eyes." },
+            { s:"We ____ a big garden.", c:"have", o:["has","had"], tag:"Have/Has", tip:"we → have", rule:"مع we/they/I/you نستخدم <span class='exp-rule'>have</span>.", example:"We have a house. I have a pet." },
+            { s:"My school ____ a big library.", c:"has", o:["have","having"], tag:"Have/Has", tip:"my school = it → has", rule:"My school = it → <span class='exp-rule'>has</span>.", example:"The school has a gym." },
+        ]
+    },
+    2: {
+        title: "LEVEL 2 · PAST & COMPARATIVES",
+        questions: [
+            // Past Simple – regular
+            { s:"I ____ TV last night.", c:"watched", o:["watch","watches"], tag:"Past Simple", tip:"الأمس = Past Simple → نضيف ed", rule:"الأفعال المنتظمة في الماضي تأخذ <span class='exp-rule'>-ed</span>. watch → watched.", example:"I watched a film. She played tennis." },
+            { s:"She ____ her friend yesterday.", c:"visited", o:["visit","visits"], tag:"Past Simple", tip:"yesterday = ماضٍ", rule:"visit → <span class='exp-rule'>visited</span> في الماضي.", example:"She visited her friend." },
+            { s:"They ____ a new song last week.", c:"learned", o:["learn","learns"], tag:"Past Simple", tip:"last week = ماضٍ", rule:"learn → <span class='exp-rule'>learned</span>.", example:"They learned a new song." },
+            { s:"He ____ his bike this morning.", c:"fixed", o:["fix","fixes"], tag:"Past Simple", tip:"this morning = ماضٍ", rule:"fix → <span class='exp-rule'>fixed</span>.", example:"He fixed the car yesterday." },
+            { s:"We ____ dinner together last night.", c:"cooked", o:["cook","cooks"], tag:"Past Simple", tip:"last night = ماضٍ", rule:"cook → <span class='exp-rule'>cooked</span>.", example:"We cooked pasta last night." },
+            // Past Simple – irregular
+            { s:"She ____ to the market yesterday.", c:"went", o:["goed","go"], tag:"Past Irregular", tip:"go في الماضي = went وليس goed", rule:"go هو فعل شاذ: go → <span class='exp-rule'>went</span>. لا نقول goed أبداً.", example:"She went to school. He went home." },
+            { s:"I ____ a great film last Friday.", c:"saw", o:["seed","seen"], tag:"Past Irregular", tip:"see في الماضي = saw", rule:"see → <span class='exp-rule'>saw</span> في الماضي البسيط.", example:"I saw a lion at the zoo." },
+            { s:"He ____ the test last month.", c:"passed", o:["past","passt"], tag:"Past Simple", tip:"past ≠ passed! past = حرف جر", rule:"passed = <span class='exp-rule'>pass + ed</span>. past كلمة مختلفة تماماً وتعني 'الماضي' كاسم.", example:"He passed the exam." },
+            { s:"They ____ a new house last year.", c:"bought", o:["buyed","buy"], tag:"Past Irregular", tip:"buy في الماضي = bought", rule:"buy → <span class='exp-rule'>bought</span> فعل شاذ.", example:"They bought a car last year." },
+            { s:"We ____ up early this morning.", c:"woke", o:["waked","woke up"], tag:"Past Irregular", tip:"wake في الماضي = woke", rule:"wake → <span class='exp-rule'>woke</span> فعل شاذ.", example:"I woke up at 7 am." },
+            // Comparatives
+            { s:"A lion is ____ than a cat.", c:"bigger", o:["big","biggest"], tag:"Comparative", tip:"للمقارنة بين اثنين نستخدم er + than", rule:"نضيف <span class='exp-rule'>-er + than</span> للكلمات القصيرة. big → bigger. نضاعف الحرف الأخير: big → bigg+er.", example:"big→bigger, tall→taller, fast→faster" },
+            { s:"Summer is ____ than winter.", c:"hotter", o:["hot","hottest"], tag:"Comparative", tip:"hot → hotter (نضاعف t)", rule:"للكلمات القصيرة المنتهية بحرف صائت + حرف ساكن، نضاعف الحرف الأخير: hot → <span class='exp-rule'>hotter</span>.", example:"hot→hotter, big→bigger, thin→thinner" },
+            { s:"She is ____ than her sister.", c:"taller", o:["tall","tallest"], tag:"Comparative", tip:"tall → taller + than", rule:"tall → <span class='exp-rule'>taller</span> في المقارنة.", example:"She is taller than me." },
+            { s:"This book is ____ than that one.", c:"more interesting", o:["interestinger","most interesting"], tag:"Comparative", tip:"الكلمات الطويلة تأخذ more", rule:"الكلمات الطويلة (3 مقاطع أو أكثر) تأخذ <span class='exp-rule'>more</span> وليس er.", example:"more beautiful, more interesting, more expensive" },
+            { s:"Gold is ____ than silver.", c:"more expensive", o:["expensiver","most expensive"], tag:"Comparative", tip:"expensive → more expensive", rule:"<span class='exp-rule'>more expensive</span> — الكلمة الطويلة تأخذ more.", example:"Gold is more expensive than silver." },
+            // Was/were
+            { s:"I ____ at school yesterday.", c:"was", o:["were","is"], tag:"Past To Be", tip:"I في الماضي = was", rule:"مع I و he/she/it نستخدم <span class='exp-rule'>was</span> في الماضي.", example:"I was tired. She was happy." },
+            { s:"They ____ at the park last Sunday.", c:"were", o:["was","are"], tag:"Past To Be", tip:"They في الماضي = were", rule:"مع they / we / you نستخدم <span class='exp-rule'>were</span> في الماضي.", example:"They were at the park." },
+            { s:"The weather ____ cold last winter.", c:"was", o:["were","is"], tag:"Past To Be", tip:"the weather = it → was", rule:"the weather = it → <span class='exp-rule'>was</span>.", example:"The weather was cold." },
+            // Can/Can't
+            { s:"She ____ swim very fast.", c:"can", o:["is able","cans"], tag:"Modal: Can", tip:"can = قادر على، لا يتغير", rule:"<span class='exp-rule'>can</span> فعل مساعد لا يأخذ s أبداً. يأتي بعده الفعل بدون to.", example:"She can swim. He can run." },
+            { s:"I ____ speak Arabic and English.", c:"can", o:["am able","cans"], tag:"Modal: Can", tip:"can بدون s وبدون to", rule:"I <span class='exp-rule'>can</span> speak = أنا أستطيع أن أتكلم.", example:"I can read fast." },
+        ]
+    },
+    3: {
+        title: "LEVEL 3 · FUTURE & ADVANCED",
+        questions: [
+            // Will – Future
+            { s:"I ____ you tomorrow morning.", c:"will call", o:["call","called"], tag:"Future: Will", tip:"غداً = المستقبل → will + verb", rule:"نستخدم <span class='exp-rule'>will + فعل مجرد</span> للمستقبل. will لا يتغير مع أي ضمير.", example:"I will call. She will call. They will call." },
+            { s:"She ____ a doctor when she grows up.", c:"will be", o:["is","was"], tag:"Future: Will", tip:"when she grows up = مستقبل", rule:"will + be = <span class='exp-rule'>will be</span> للمستقبل.", example:"He will be an engineer." },
+            { s:"It ____ rain tomorrow.", c:"will", o:["is going to","rains"], tag:"Future: Will", tip:"التنبؤ = will", rule:"نستخدم <span class='exp-rule'>will</span> للتنبؤ بالمستقبل.", example:"It will rain. It will be sunny." },
+            // Going to
+            { s:"We ____ visit the pyramids next week.", c:"are going to", o:["will","go to"], tag:"Future: Going to", tip:"خطة مسبقة = going to", rule:"نستخدم <span class='exp-rule'>be going to</span> للخطط المقررة مسبقاً.", example:"We are going to travel tomorrow." },
+            { s:"Look at those clouds! It ____ rain.", c:"is going to", o:["will","rains"], tag:"Future: Going to", tip:"دليل واضح أمامنا = going to", rule:"<span class='exp-rule'>is going to</span> عند وجود دليل مرئي على المستقبل.", example:"Look! The car is going to crash." },
+            // Present Continuous
+            { s:"She ____ a book right now.", c:"is reading", o:["reads","read"], tag:"Present Continuous", tip:"right now = يحدث الآن → is + verb + ing", rule:"نستخدم <span class='exp-rule'>is + verb-ing</span> لما يحدث الآن (present continuous).", example:"She is reading. He is playing." },
+            { s:"They ____ football at the moment.", c:"are playing", o:["play","plays"], tag:"Present Continuous", tip:"at the moment = الآن → are + ing", rule:"مع they نستخدم <span class='exp-rule'>are + verb-ing</span>.", example:"They are playing now." },
+            { s:"I ____ for the bus now.", c:"am waiting", o:["wait","waited"], tag:"Present Continuous", tip:"now → am + ing", rule:"<span class='exp-rule'>am waiting</span> = I + am + verb+ing.", example:"I am waiting for you." },
+            // Superlatives
+            { s:"The Nile is ____ river in Africa.", c:"the longest", o:["longer","long"], tag:"Superlative", tip:"أطول شيء في مجموعة = the + est", rule:"التفضيل المطلق: <span class='exp-rule'>the + adjective + est</span>. long → the longest.", example:"the tallest, the biggest, the fastest" },
+            { s:"This is ____ film I have ever seen.", c:"the best", o:["better","the most good"], tag:"Superlative Irregular", tip:"good → best (شاذ)", rule:"good → <span class='exp-rule'>the best</span> — فعل شاذ في التفضيل، لا نقول the goodest.", example:"good→the best, bad→the worst" },
+            { s:"Mount Everest is ____ mountain in the world.", c:"the highest", o:["higher","high"], tag:"Superlative", tip:"أعلى شيء في مجموعة → the + est", rule:"<span class='exp-rule'>the highest</span>: high + est مع the.", example:"the highest mountain, the deepest ocean" },
+            // Since/For
+            { s:"I have lived here ____ 2015.", c:"since", o:["for","from"], tag:"Since / For", tip:"سنة محددة = since", rule:"نستخدم <span class='exp-rule'>since</span> مع نقطة زمنية محددة (سنة، يوم، حدث).", example:"since 2010, since Monday, since last year" },
+            { s:"She has been studying ____ three hours.", c:"for", o:["since","from"], tag:"Since / For", tip:"مدة زمنية = for", rule:"نستخدم <span class='exp-rule'>for</span> مع مدة زمنية (ساعات، أيام، سنوات).", example:"for 3 hours, for two days, for a long time" },
+            // Conditionals
+            { s:"If it rains, we ____ stay home.", c:"will", o:["would","shall"], tag:"First Conditional", tip:"If + present → will + verb", rule:"الشرط الأول: <span class='exp-rule'>If + Present Simple, will + verb</span>. حالة محتملة في المستقبل.", example:"If it rains, we will stay home." },
+            { s:"If I ____ a bird, I would fly.", c:"were", o:["was","am"], tag:"Second Conditional", tip:"الشرط الثاني: If + were (مع الكل)", rule:"الشرط الثاني: <span class='exp-rule'>If I were</span> — نستخدم were مع الجميع في هذا النوع.", example:"If I were rich, I would travel." },
+            // Passive voice
+            { s:"The cake ____ by my mother.", c:"was made", o:["made","is made"], tag:"Passive Voice", tip:"المبني للمجهول = was/were + past participle", rule:"المبني للمجهول في الماضي: <span class='exp-rule'>was/were + past participle</span>.", example:"The book was written by Ahmed." },
+            { s:"English ____ in many countries.", c:"is spoken", o:["speaks","spoke"], tag:"Passive Voice", tip:"المبني للمجهول في المضارع = is/are + past participle", rule:"المضارع المبني للمجهول: <span class='exp-rule'>is/are + past participle</span>.", example:"English is spoken worldwide." },
+            // Present Perfect
+            { s:"She ____ never been to London.", c:"has", o:["have","had"], tag:"Present Perfect", tip:"she + present perfect → has", rule:"Present Perfect مع he/she/it: <span class='exp-rule'>has + past participle</span>.", example:"She has never been to Paris." },
+            { s:"I ____ just finished my homework.", c:"have", o:["has","had"], tag:"Present Perfect", tip:"I → have + past participle", rule:"مع I: <span class='exp-rule'>have + past participle</span>.", example:"I have just eaten lunch." },
+            { s:"They ____ already left the house.", c:"have", o:["has","had"], tag:"Present Perfect", tip:"they → have + past participle", rule:"مع they: <span class='exp-rule'>have + past participle</span>.", example:"They have already arrived." },
+        ]
+    }
+};
+
+// ═══════════════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════════════
+let currentLevel = 1;
+let questions = [];
+let qi = 0; // question index
+let score = 0;
+let wrongCount = 0;
+let hintTimer;
+let locked = false;
+
+// ═══════════════════════════════════════════════════
+//  SCREENS
+// ═══════════════════════════════════════════════════
+function showScreen(id) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+}
+
+function goHome() { clearTimeout(hintTimer); showScreen('screen-welcome'); }
+
+// ═══════════════════════════════════════════════════
+//  WELCOME – update question counts
+// ═══════════════════════════════════════════════════
+function updateWelcomeCounts() {
+    [1,2,3].forEach(l => {
+        document.getElementById('cnt'+l).textContent = db[l].questions.length + ' أسئلة';
+    });
+}
+
+// ═══════════════════════════════════════════════════
+//  SPEECH
+// ═══════════════════════════════════════════════════
+function speak(text, lang='en-US') {
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = 0.9;
+    window.speechSynthesis.speak(u);
+}
+function speakQ() {
+    const q = questions[qi];
+    if(!q) return;
+    speak(q.s.replace('____', 'blank'));
+}
+
+// ═══════════════════════════════════════════════════
+//  ROBOT MESSAGES
+// ═══════════════════════════════════════════════════
+const robotMsgs = {
+    idle: ["هيا يا بطل! اختر الإجابة الصحيحة 🤖","فكّر جيداً... أنت تستطيع! 💪","تذكّر القاعدة واختر بثقة ⭐"],
+    correct: ["ممتاز! إجابة رائعة جداً 🌟","أحسنت! أستاذ مصطفى سيفتخر بك 🏆","صح! عبقري حقيقي 🧠✨","رائع! هكذا يُحترم 👑"],
+    wrong: ["حاول مرة أخرى! انظر للتلميح 🤔","لا بأس، الخطأ طريق التعلم 📚","تأمل الجملة مرة أخرى 🔍"]
+};
+function robotSay(type) {
+    const list = robotMsgs[type] || robotMsgs.idle;
+    const msg = list[Math.floor(Math.random()*list.length)];
+    const el = document.getElementById('robot-msg');
+    el.style.opacity = '0';
+    setTimeout(() => { el.textContent = msg; el.style.opacity = '1'; el.style.transition = 'opacity 0.4s'; }, 200);
+}
+
+// ═══════════════════════════════════════════════════
+//  START LEVEL
+// ═══════════════════════════════════════════════════
+function startLevel(level) {
+    currentLevel = level;
+    questions = shuffle([...db[level].questions]);
+    qi = 0; score = 0; wrongCount = 0; locked = false;
+    document.getElementById('score-val').textContent = 0;
+    document.getElementById('level-badge').textContent = db[level].title;
+    showScreen('screen-game');
+    renderQuestion();
+}
+
+function retryLevel() { startLevel(currentLevel); }
+
+// ═══════════════════════════════════════════════════
+//  RENDER QUESTION
+// ═══════════════════════════════════════════════════
+function renderQuestion() {
+    locked = false;
+    clearTimeout(hintTimer);
+    hideExplanation();
+
+    if (qi >= questions.length) {
+        showResult(); return;
+    }
+
+    const q = questions[qi];
+    const total = questions.length;
+    const pct = (qi / total) * 100;
+    document.getElementById('progress-fill').style.width = pct + '%';
+    document.getElementById('q-counter').textContent = (qi+1) + ' / ' + total;
+    document.getElementById('q-text').innerHTML = q.s.replace('____', '<span id="gap">____</span>');
+    document.getElementById('grammar-tag').textContent = q.tag;
+    document.getElementById('hint-label').textContent = '';
+
+    robotSay('idle');
+
+    const area = document.getElementById('play-area');
+    area.innerHTML = '';
+    const options = shuffle([q.c, ...q.o]);
+    options.forEach(opt => {
+        const b = document.createElement('div');
+        b.className = 'bubble';
+        b.textContent = opt;
+        if (opt === q.c) b.dataset.correct = '1';
+        b.addEventListener('click', () => pickAnswer(b, opt, q));
+        area.appendChild(b);
+    });
+
+    // Auto-hint after 12 seconds
+    hintTimer = setTimeout(() => {
+        document.getElementById('hint-label').textContent = '💡 ' + q.tip;
+        const cb = area.querySelector('[data-correct]');
+        if (cb) cb.classList.add('hint-glow');
+    }, 12000);
+
+    speakQ();
+}
+
+// ═══════════════════════════════════════════════════
+//  PICK ANSWER
+// ═══════════════════════════════════════════════════
+function pickAnswer(btn, opt, q) {
+    if (locked) return;
+
+    if (opt === q.c) {
+        locked = true;
+        clearTimeout(hintTimer);
+        btn.classList.add('correct');
+        score++;
+        document.getElementById('score-val').textContent = score;
+        document.getElementById('gap').textContent = opt;
+        document.getElementById('gap').style.color = '#4ade80';
+        robotSay('correct');
+        speak(q.s.replace('____', opt));
+        showExplanation(q);
+        confetti({ particleCount: 120, spread: 60, origin: { y: 0.6 } });
+        setTimeout(() => { qi++; renderQuestion(); }, 3500);
+    } else {
+        btn.classList.add('wrong');
+        wrongCount++;
+        robotSay('wrong');
+        setTimeout(() => btn.classList.remove('wrong'), 600);
+    }
+}
+
+// ═══════════════════════════════════════════════════
+//  EXPLANATION BOX
+// ═══════════════════════════════════════════════════
+function showExplanation(q) {
+    const box = document.getElementById('explanation-box');
+    document.getElementById('exp-content').innerHTML =
+        q.rule + `<br><span style="color:#64748b;font-size:0.82rem;">مثال: <em>${q.example}</em></span>`;
+    box.style.display = 'block';
+}
+function hideExplanation() {
+    document.getElementById('explanation-box').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════
+//  SHOW RESULT
+// ═══════════════════════════════════════════════════
+function showResult() {
+    const total = questions.length;
+    const accuracy = Math.round((score / total) * 100);
+    document.getElementById('res-correct').textContent = score;
+    document.getElementById('res-wrong').textContent = wrongCount;
+    document.getElementById('res-accuracy').textContent = accuracy + '%';
+
+    let stars = '';
+    let title, msg;
+    if (accuracy === 100) {
+        stars = '⭐⭐⭐⭐⭐';
+        title = '🏆 Legend! Perfect Score!';
+        msg = 'أنت نجم حقيقي! أستاذ مصطفى يقول: ما شاء الله عليك يا بطل! 🌟';
+        showTreasure();
+    } else if (accuracy >= 80) {
+        stars = '⭐⭐⭐⭐';
+        title = '🥇 Excellent Work!';
+        msg = 'أداء رائع! بعض الأخطاء البسيطة فقط. أعد المحاولة للحصول على النجوم الخمسة! 💪';
+    } else if (accuracy >= 60) {
+        stars = '⭐⭐⭐';
+        title = '👍 Good Effort!';
+        msg = 'جيد! راجع القواعد وأعد المحاولة ستتحسن أكثر! 📚';
+    } else {
+        stars = '⭐⭐';
+        title = '📖 Keep Practicing!';
+        msg = 'لا بأس، المحاولة المستمرة هي طريق النجاح. راجع القواعد وحاول مجدداً! 🔄';
+    }
+
+    document.getElementById('res-title').textContent = title;
+    document.getElementById('res-stars').textContent = stars;
+    document.getElementById('res-msg').textContent = msg;
+    showScreen('screen-result');
+}
+
+// ═══════════════════════════════════════════════════
+//  TREASURE
+// ═══════════════════════════════════════════════════
+function showTreasure() {
+    const tz = document.getElementById('treasure-zone');
+    tz.style.display = 'flex';
+    const chest = document.getElementById('chest-el');
+    chest.textContent = '🎁';
+    chest.style.filter = 'drop-shadow(0 0 25px #fbbf24)';
+    document.getElementById('tz-title').textContent = 'You found the Treasure!';
+    document.getElementById('tz-sub').textContent = 'انقر لفتح مكافأتك 🌟';
+}
+
+function openChest() {
+    const chest = document.getElementById('chest-el');
+    chest.textContent = '👑';
+    chest.style.animation = 'none';
+    chest.style.filter = 'drop-shadow(0 0 50px #fbbf24)';
+    document.getElementById('tz-title').textContent = "You're Mostafa's Legend! 🏆";
+    document.getElementById('tz-sub').textContent = 'أستاذ مصطفى يفتخر بك جداً يا بطل!';
+
+    const end = Date.now() + 5000;
+    const iv = setInterval(() => {
+        if (Date.now() > end) return clearInterval(iv);
+        confetti({ particleCount: 60, spread: 360, origin: { x: Math.random(), y: Math.random()-0.1 } });
+    }, 250);
+
+    speak("Congratulations! You are a true Grammar Legend! Mostafa is so proud of you!");
+
+    setTimeout(() => {
+        document.getElementById('treasure-zone').style.display = 'none';
+        showScreen('screen-result');
+    }, 6500);
+}
+
+// ═══════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════
+function shuffle(arr) { return arr.sort(() => Math.random() - 0.5); }
+
+// ═══════════════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════════════
+updateWelcomeCounts();
+</script>
+</body>
+</html>
